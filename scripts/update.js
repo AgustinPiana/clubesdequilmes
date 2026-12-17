@@ -2,7 +2,7 @@
 // La temporada y los torneos de cada club se descubren solos (no hay que tocar nada cada año).
 // Si algo falla, conserva lo que había de esa sección y la marca como desactualizada.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { temporadaActual, torneosDelClub, torneo, seccion } from './sources/urba.js';
+import { temporadaActual, temporadasCandidatas, torneosDelClub, torneo, seccion } from './sources/urba.js';
 
 const RUTA = new URL('../public/data/clubes.json', import.meta.url);
 const config = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
@@ -14,7 +14,15 @@ try { anterior = JSON.parse(await readFile(RUTA, 'utf8')); } catch { /* primera 
 const previa = (clubId, secId) => anterior.clubes?.find((c) => c.id === clubId)?.secciones?.find((s) => s.id === secId);
 
 const errores = [];
-const temporada = await temporadaActual();
+// La temporada más nueva que ya tenga cargados los torneos de los clubes (la URBA abre la siguiente vacía antes de tiempo)
+const tieneTorneos = (lista) => config.divisiones.some((div) => lista.some((x) => new RegExp(div.patron, 'i').test(x.name)));
+let temporada = null;
+for (const t of await temporadasCandidatas()) {
+  const listas = await Promise.all(config.clubes.map((c) => torneosDelClub(t, c.urbaClubId).catch(() => [])));
+  if (listas.some(tieneTorneos)) { temporada = t; break; }
+  console.log(`… la temporada ${t} todavía no tiene los torneos cargados; pruebo la anterior.`);
+}
+temporada ??= await temporadaActual();
 const cache = new Map(); // los dos clubes comparten torneo: se baja una sola vez
 const traer = (id) => { if (!cache.has(id)) cache.set(id, torneo(id)); return cache.get(id); };
 

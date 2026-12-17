@@ -24,9 +24,21 @@ export async function json(url) {
 
 /** Temporada abierta (la que no está "closed"); si no hay, la del año. */
 export async function temporadaActual() {
+  return (await temporadasCandidatas())[0];
+}
+
+/**
+ * Temporadas para probar, de la más nueva a la más vieja: primero las abiertas y después la última cerrada.
+ * La URBA abre la temporada siguiente antes de cargarle los torneos (en diciembre de 2026 ya existía 2027 vacía),
+ * así que no alcanza con tomar la más nueva: update.js usa la primera que tenga los torneos del club.
+ */
+export async function temporadasCandidatas() {
   const f = await json(`${BASE}/filters`);
-  const abiertas = (f.seasons || []).filter((s) => !s.closed).map((s) => s.id);
-  return abiertas.length ? Math.max(...abiertas) : new Date().getFullYear();
+  const todas = (f.seasons || []).slice().sort((a, b) => b.id - a.id);
+  const abiertas = todas.filter((s) => !s.closed).map((s) => s.id);
+  const cerrada = todas.find((s) => s.closed)?.id;
+  const lista = [...abiertas, ...(cerrada ? [cerrada] : [])];
+  return lista.length ? lista : [new Date().getFullYear()];
 }
 
 export async function torneosDelClub(temporada, clubId) {

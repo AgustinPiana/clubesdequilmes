@@ -20,9 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -39,4 +39,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data
           git commit -m "Datos actualizados $(TZ=America/Argentina/Buenos_Aires date '+%d/%m %H:%M')"
-          git push
+          # Si otra tarea subió algo mientras tanto, se trae lo último y se reintenta (gana lo de esta corrida)
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && exit 0; echo "No se pudo subir (intento $i), reintento en 10 s…"; sleep 10; done
+          exit 1
